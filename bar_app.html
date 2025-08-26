@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bar App - Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF library for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F4EDE4; /* Beige doux */
+        }
+        .accent-text { color: #5A3E2B; } /* Marron profond */
+        .card {
+            background-color: white;
+            border-radius: 1rem; /* 16px */
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.2s ease-in-out;
+        }
+        .tabs-trigger[data-state='active'] {
+            background-color: #5A3E2B;
+            color: white;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #E3D5C4; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #5A3E2B; border-radius: 10px; }
+        .toast {
+            animation: fade-in-out 3s ease-in-out forwards;
+        }
+        @keyframes fade-in-out {
+            0% { opacity: 0; transform: translateY(20px); }
+            10% { opacity: 1; transform: translateY(0); }
+            90% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(20px); }
+        }
+            /* Cibles tactiles et footer mobile */
+        .add-to-cart-btn, .dec-from-cart-btn, .tabs-trigger, .mark-ready-btn, #finalize-round-btn {
+            min-width: 44px; min-height: 44px; touch-action: manipulation;
+        }
+        @media (max-width: 640px){
+            .mobile-sticky{ position: fixed; left:0; right:0; bottom:0; z-index:40; background:#fff; border-top:1px solid #e5e7eb; padding:.5rem .75rem; }
+            body{ padding-bottom: 64px; }
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4 md:p-8">
+
+    <div id="app-container" class="max-w-6xl mx-auto grid gap-4">
+        
+        <!-- Header -->
+        <header class="flex items-center justify-between">
+            <div>
+                <h1 class="text-xl md:text-3xl font-bold accent-text">Café des Négociants</h1>
+                <p class="text-xs sm:text-sm text-neutral-600">Prise de commandes</p>
+            </div>
+            <!-- Settings Icon -->
+            <button id="settings-btn" class="p-2 hover:bg-neutral-200 rounded-full transition-colors" title="Paramètres">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 text-neutral-500"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 0 2l-.15.08a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l-.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1 0-2l.15.08a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+        </header>
+
+        <!-- Contexte Serveur/Table -->
+        <div id="context-card" class="card p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            <div class="grid gap-2">
+                <label for="server-input" class="text-sm font-medium">Serveur</label>
+                <input id="server-input" type="text" placeholder="Saisir votre nom" class="w-full bg-neutral-100 border border-neutral-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#5A3E2B]">
+                <div id="server-suggestions" class="flex flex-wrap gap-1 mt-2"></div>
+            </div>
+            <div class="grid gap-2">
+                <label for="table-input" class="text-sm font-medium">Table</label>
+                <input id="table-input" type="text" placeholder="Saisir le nom de la table" class="w-full bg-neutral-100 border border-neutral-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#5A3E2B]">
+                <div id="table-suggestions" class="flex flex-wrap gap-1 mt-2"></div>
+            </div>
+            <div id="context-badges" class="flex items-end gap-2 flex-wrap md:pt-8">
+                <!-- Badges will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <div id="tabs-container" class="grid gap-4">
+            <div class="grid grid-cols-4 w-full rounded-2xl p-1 bg-neutral-200">
+                <button data-tab="orders" class="tabs-trigger flex items-center justify-center gap-2 p-2 rounded-xl text-neutral-600 font-semibold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                    <span class="hidden sm:inline">Commandes</span>
+                </button>
+                <button data-tab="bar" class="tabs-trigger flex items-center justify-center gap-2 p-2 rounded-xl text-neutral-600 font-semibold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M21 19.1H3M12 19.1v-7.4M12 11.7a4.7 4.7 0 0 1-4.7-4.7V3h9.4v4a4.7 4.7 0 0 1-4.7 4.7Z"/></svg>
+                    <span class="hidden sm:inline">Bar</span>
+                </button>
+                <button data-tab="history" class="tabs-trigger flex items-center justify-center gap-2 p-2 rounded-xl text-neutral-600 font-semibold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    <span class="hidden sm:inline">Historique</span>
+                </button>
+                <button data-tab="stats" class="tabs-trigger flex items-center justify-center gap-2 p-2 rounded-xl text-neutral-600 font-semibold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M3 3v18h18"/><path d="M18.7 8a6 6 0 0 0-6 0"/><path d="M12.7 14a6 6 0 0 0-6 0"/></svg>
+                    <span class="hidden sm:inline">Statistiques</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs Content -->
+        <main id="tabs-content-container">
+            <!-- Content will be rendered here by JS -->
+        </main>
+
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="card w-full max-w-lg p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold accent-text">Paramètres</h2>
+                <button id="close-settings-btn" class="p-2 hover:bg-neutral-200 rounded-full" title="Fermer">&times;</button>
+            </div>
+            
+            <div id="settings-content" class="space-y-6">
+                <!-- Settings content will be rendered here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50"></div>
+
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- DATA & STATE MANAGEMENT ---
+
+        const PRODUCT_CATALOG = [
+            // Chauds
+            { id: 'prod_1', name: 'Expresso', price: 1.50, category: 'Chauds' },
+            { id: 'prod_2', name: 'Thé', price: 3.20, category: 'Chauds' },
+            { id: 'prod_3', name: 'Chocolat Petit', price: 2.50, category: 'Chauds' },
+            { id: 'prod_4', name: 'Viandox', price: 3.00, category: 'Chauds' },
+            { id: 'prod_5', name: 'Café Arrosé', price: 4.50, category: 'Chauds' },
+            { id: 'prod_6', name: 'Double Expresso', price: 3.00, category: 'Chauds' },
+            { id: 'prod_7', name: 'Infusion', price: 3.20, category: 'Chauds' },
+            { id: 'prod_8', name: 'Chocolat Gdr', price: 3.50, category: 'Chauds' },
+            { id: 'prod_9', name: 'Chailate', price: 3.60, category: 'Chauds' },
+            { id: 'prod_10', name: 'Café Crème Petit', price: 2.66, category: 'Chauds' },
+            { id: 'prod_11', name: 'Cappuccino', price: 4.20, category: 'Chauds' },
+            { id: 'prod_12', name: 'Café Emporté', price: 1.50, category: 'Chauds' },
+            { id: 'prod_13', name: 'Thé Noël', price: 4.00, category: 'Chauds' },
+            { id: 'prod_14', name: 'Café Crème Gdr', price: 3.70, category: 'Chauds' },
+            { id: 'prod_15', name: 'Café Glacé', price: 4.20, category: 'Chauds' },
+            { id: 'prod_16', name: 'Double Crème', price: 4.70, category: 'Chauds' },
+            { id: 'prod_17', name: 'Formule Café Croissant', price: 2.80, category: 'Chauds' },
+            // Softs
+            { id: 'prod_20', name: 'Coca', price: 3.50, category: 'Softs' },
+            { id: 'prod_21', name: 'Limonade Petit', price: 1.40, category: 'Softs' },
+            { id: 'prod_22', name: 'Orangina', price: 3.50, category: 'Softs' },
+            { id: 'prod_23', name: 'Limonade Grd', price: 2.50, category: 'Softs' },
+            { id: 'prod_24', name: 'Sirop Petit', price: 2.20, category: 'Softs' },
+            { id: 'prod_25', name: 'Jus de Fruits Pago', price: 3.50, category: 'Softs' },
+            { id: 'prod_26', name: 'Diabolo Petit', price: 1.40, category: 'Softs' },
+            { id: 'prod_27', name: 'Sirop Grd', price: 2.10, category: 'Softs' },
+            { id: 'prod_28', name: 'Schweppes', price: 3.50, category: 'Softs' },
+            { id: 'prod_29', name: 'Diabolo Grd', price: 2.50, category: 'Softs' },
+            { id: 'prod_30', name: 'Ice Tea', price: 3.50, category: 'Softs' },
+            { id: 'prod_31', name: 'Mate Energy', price: 4.00, category: 'Softs' },
+            { id: 'prod_32', name: 'Pallermo', price: 3.50, category: 'Softs' },
+            { id: 'prod_33', name: 'Soda', price: 5.50, category: 'Softs' },
+            { id: 'prod_34', name: 'Supplément Sirop', price: 0.50, category: 'Softs' },
+            { id: 'prod_35', name: 'Thé Glacé Maison', price: 2.50, category: 'Softs' },
+            // Eaux
+            { id: 'prod_40', name: 'Eau 25cl', price: 2.60, category: 'Eaux' },
+            { id: 'prod_41', name: 'San Pellegrino 50cl', price: 4.50, category: 'Eaux' },
+            { id: 'prod_42', name: 'San Pellegrino Litre', price: 7.50, category: 'Eaux' },
+            { id: 'prod_43', name: 'Vittel 50cl', price: 3.50, category: 'Eaux' },
+            { id: 'prod_44', name: 'Perrier', price: 3.50, category: 'Eaux' },
+            { id: 'prod_45', name: 'St Yorre 33cl', price: 4.00, category: 'Eaux' },
+            { id: 'prod_46', name: 'Vittel 1L', price: 6.00, category: 'Eaux' },
+            // Bières
+            { id: 'prod_50', name: 'Boc', price: 2.00, category: 'Bières' },
+            { id: 'prod_51', name: 'Boc Spécial', price: 2.50, category: 'Bières' },
+            { id: 'prod_52', name: 'Desperados', price: 4.50, category: 'Bières' },
+            { id: 'prod_53', name: '1/2 Bière', price: 3.00, category: 'Bières' },
+            { id: 'prod_54', name: '1/2 Spécial', price: 4.00, category: 'Bières' },
+            { id: 'prod_55', name: 'Heineken', price: 4.50, category: 'Bières' },
+            { id: 'prod_56', name: '50 Bière', price: 4.20, category: 'Bières' },
+            { id: 'prod_57', name: '1/2 Noël', price: 4.50, category: 'Bières' },
+            { id: 'prod_58', name: 'Pelphorit Brune', price: 4.50, category: 'Bières' },
+            { id: 'prod_59', name: '50 Noël', price: 9.00, category: 'Bières' },
+            { id: 'prod_60', name: 'Leffe', price: 4.50, category: 'Bières' },
+            { id: 'prod_61', name: 'Picon Bière', price: 3.50, category: 'Bières' },
+            { id: 'prod_62', name: 'Chouffe 1/2', price: 4.50, category: 'Bières' },
+            { id: 'prod_63', name: 'Eidelweiss', price: 5.50, category: 'Bières' },
+            { id: 'prod_64', name: 'Monaco', price: 3.50, category: 'Bières' },
+            { id: 'prod_65', name: 'Chouffe 0.5L', price: 9.00, category: 'Bières' },
+            { id: 'prod_66', name: 'Duvel', price: 4.50, category: 'Bières' },
+            { id: 'prod_67', name: 'Panaché', price: 3.00, category: 'Bières' },
+            { id: 'prod_68', name: 'Affligem 1/2', price: 4.50, category: 'Bières' },
+            { id: 'prod_69', name: '50 Monaco', price: 7.00, category: 'Bières' },
+            { id: 'prod_70', name: 'Girafe Chouffe', price: 40.00, category: 'Bières' },
+            { id: 'prod_71', name: 'Girafe Pelfort', price: 26.00, category: 'Bières' },
+            // Spiritueux & Cocktails
+            { id: 'prod_80', name: 'Pastis', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_81', name: 'Martini', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_82', name: 'Foetus', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_83', name: 'Gin', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_84', name: 'Cocktail', price: 4.50, category: 'Spiritueux' },
+            { id: 'prod_85', name: 'Ricard', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_86', name: 'Porto', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_87', name: 'Baby', price: 3.50, category: 'Spiritueux' },
+            { id: 'prod_88', name: 'Vodka', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_89', name: 'Digestif Grd', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_90', name: 'Casanis', price: 1.50, category: 'Spiritueux' },
+            { id: 'prod_91', name: 'Suze', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_92', name: 'Whisky', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_93', name: 'Armagnac', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_94', name: 'Digestif Petit', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_95', name: 'Momie', price: 2.00, category: 'Spiritueux' },
+            { id: 'prod_96', name: 'Cinzano', price: 3.00, category: 'Spiritueux' },
+            { id: 'prod_97', name: 'Get', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_98', name: 'Calvados', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_99', name: 'Mojito', price: 4.00, category: 'Spiritueux' },
+            { id: 'prod_100', name: 'Pernod', price: 6.00, category: 'Spiritueux' },
+            { id: 'prod_101', name: 'Seau Punch', price: 26.00, category: 'Spiritueux' },
+            { id: 'prod_102', name: 'Seau Pastis', price: 25.00, category: 'Spiritueux' },
+            { id: 'prod_103', name: 'Cognac', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_104', name: 'Punch', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_105', name: 'Seau Baby', price: 25.00, category: 'Spiritueux' },
+            { id: 'prod_106', name: 'Marc', price: 5.50, category: 'Spiritueux' },
+            { id: 'prod_107', name: 'Seau Gin Vodka', price: 30.00, category: 'Spiritueux' },
+            { id: 'prod_108', name: 'Rhum', price: 4.50, category: 'Spiritueux' },
+            { id: 'prod_109', name: 'Sangria Verre', price: 4.00, category: 'Spiritueux' },
+            { id: 'prod_110', name: 'Captain Morgan', price: 4.00, category: 'Spiritueux' },
+            { id: 'prod_111', name: 'Pichet Pastis', price: 20.00, category: 'Spiritueux' },
+            { id: 'prod_112', name: 'Pichet Whisky Coca', price: 30.00, category: 'Spiritueux' },
+            { id: 'prod_113', name: 'Pichet Rhum Coca', price: 45.00, category: 'Spiritueux' },
+            { id: 'prod_114', name: 'Cocktail Virgin', price: 4.00, category: 'Spiritueux' },
+            // Vins & Bulles
+            { id: 'prod_120', name: 'Kir Royal', price: 3.50, category: 'Vins & Bulles' },
+            { id: 'prod_121', name: 'Kir Vin', price: 4.00, category: 'Vins & Bulles' },
+            { id: 'prod_122', name: 'Verre de Rosé', price: 2.00, category: 'Vins & Bulles' },
+            { id: 'prod_123', name: 'Verre de Rouge', price: 2.00, category: 'Vins & Bulles' },
+            { id: 'prod_124', name: 'Verre de Blanc', price: 3.50, category: 'Vins & Bulles' },
+            { id: 'prod_125', name: 'Vin Chaud', price: 8.00, category: 'Vins & Bulles' },
+            { id: 'prod_126', name: '25cl de Rosé', price: 3.50, category: 'Vins & Bulles' },
+            { id: 'prod_127', name: '25cl de Rouge', price: 5.00, category: 'Vins & Bulles' },
+            { id: 'prod_128', name: '25cl de Blanc', price: 8.00, category: 'Vins & Bulles' },
+            { id: 'prod_129', name: '50cl de Rosé', price: 6.00, category: 'Vins & Bulles' },
+            { id: 'prod_130', name: '50cl de Rouge', price: 7.00, category: 'Vins & Bulles' },
+            { id: 'prod_131', name: '50cl de Blanc', price: 10.00, category: 'Vins & Bulles' },
+            { id: 'prod_132', name: 'Petit Rosé', price: 1.30, category: 'Vins & Bulles' },
+            { id: 'prod_133', name: 'Petit Rouge', price: 1.50, category: 'Vins & Bulles' },
+            { id: 'prod_134', name: 'Petit Blanc', price: 2.00, category: 'Vins & Bulles' },
+            { id: 'prod_135', name: 'Champagne', price: 55.00, category: 'Vins & Bulles' },
+            { id: 'prod_136', name: 'Rosé Piscine', price: 3.00, category: 'Vins & Bulles' },
+            { id: 'prod_137', name: 'Côtes Rhône 75cl', price: 16.00, category: 'Vins & Bulles' },
+            { id: 'prod_138', name: 'Beaujolais', price: 3.00, category: 'Vins & Bulles' },
+            { id: 'prod_139', name: 'Rosé de Pays 75cl', price: 16.00, category: 'Vins & Bulles' },
+            { id: 'prod_140', name: 'Theuse', price: 25.00, category: 'Vins & Bulles' },
+            { id: 'prod_141', name: 'Beaujolais Bouteille', price: 20.00, category: 'Vins & Bulles' },
+            { id: 'prod_142', name: 'Picoul Bouteille', price: 20.00, category: 'Vins & Bulles' },
+            { id: 'prod_143', name: 'Rosé Regusse Bouteille', price: 20.00, category: 'Vins & Bulles' },
+            { id: 'prod_144', name: 'Rouge Regusse Bouteille', price: 20.00, category: 'Vins & Bulles' },
+            { id: 'prod_145', name: 'Blanc La Haut Bouteille', price: 20.00, category: 'Vins & Bulles' },
+        ];
+        
+        const state = {
+            activeTab: 'orders',
+            server: '',
+            table: '',
+            searchQuery: '',
+            filterCategory: null,
+            cart: [], // { id, name, price, qty }
+            sessions: {}, // { 'YYYY-MM-DD': { rounds: [] } }
+            activeSessionDate: null,
+            deniedSuggestions: { servers: [], tables: [] },
+        };
+
+        let toastTimeoutId = null;
+
+        const categories = [...new Set(PRODUCT_CATALOG.map(p => p.category))];
+
+        // --- DOM ELEMENTS ---
+        const appContainer = document.getElementById('app-container');
+        const tabsContainer = document.getElementById('tabs-container');
+        const tabsContentContainer = document.getElementById('tabs-content-container');
+        const serverInput = document.getElementById('server-input');
+        const tableInput = document.getElementById('table-input');
+        const contextBadges = document.getElementById('context-badges');
+        const contextCard = document.getElementById('context-card');
+        const settingsModal = document.getElementById('settings-modal');
+
+        // --- LOCAL STORAGE ---
+        function saveState() {
+            try {
+                const appState = {
+                    sessions: state.sessions,
+                    activeSessionDate: state.activeSessionDate,
+                    deniedSuggestions: state.deniedSuggestions,
+                };
+                localStorage.setItem('barAppState_pro_sessions', JSON.stringify(appState));
+                showToast('Données sauvegardées');
+            } catch (e) {
+                console.error("Failed to save state to localStorage", e);
+            }
+        }
+
+        function loadState() {
+            try {
+                const savedState = JSON.parse(localStorage.getItem('barAppState_pro_sessions'));
+                if (savedState) {
+                    state.sessions = savedState.sessions || {};
+                    state.activeSessionDate = savedState.activeSessionDate;
+                    state.deniedSuggestions = savedState.deniedSuggestions || { servers: [], tables: [] };
+                }
+                // Ensure there is an active session
+                if (!state.activeSessionDate || !state.sessions[state.activeSessionDate]) {
+                    startNewSession(false); // Start a new session for today if none is active
+                }
+            } catch (e) {
+                console.error("Failed to load state from localStorage", e);
+                startNewSession(false);
+            }
+        }
+
+        // --- CORE LOGIC ---
+
+        function getCurrentDateKey() {
+            const today = new Date();
+            return today.toISOString().split('T')[0]; // YYYY-MM-DD
+        }
+        
+        function startNewSession(showAlert = true) {
+            const newDateKey = getCurrentDateKey();
+            if (!state.sessions[newDateKey]) {
+                state.sessions[newDateKey] = { rounds: [] };
+            }
+            state.activeSessionDate = newDateKey;
+            if (showAlert) {
+                alert(`Nouvelle soirée du ${newDateKey} démarrée.`);
+            }
+            saveState();
+            render();
+        }
+
+        function getActiveRounds() {
+            return state.sessions[state.activeSessionDate]?.rounds || [];
+        }
+
+        const addToCart = (product, element) => {
+            const existing = state.cart.find(item => item.id === product.id);
+            if (existing) {
+                existing.qty++;
+            } else {
+                state.cart.push({ ...product, qty: 1 });
+            }
+            if (element) {
+                element.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                element.classList.add('bg-green-500');
+                setTimeout(() => {
+                    element.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+                    element.classList.remove('bg-green-500');
+                }, 1000);
+            }
+            render();
+        };
+
+        const decFromCart = (productId) => {
+            const itemIndex = state.cart.findIndex(item => item.id === productId);
+            if (itemIndex > -1) {
+                state.cart[itemIndex].qty--;
+                if (state.cart[itemIndex].qty <= 0) {
+                    state.cart.splice(itemIndex, 1);
+                }
+            }
+            render();
+        };
+
+        const finalizeRound = () => {
+            if (!state.server || !state.table || state.cart.length === 0) return;
+            const now = new Date();
+            const cartTotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+            const newRound = {
+                id: `R-${now.getTime()}`,
+                server: state.server,
+                table: state.table,
+                timestamp: now.toISOString(),
+                items: [...state.cart],
+                total: cartTotal,
+                status: 'preparation', // New status for bar
+                payment: { status: 'unpaid', method: null, timestamp: null },
+            };
+            
+            const activeRounds = getActiveRounds();
+            activeRounds.unshift(newRound);
+            
+            state.cart = [];
+            state.activeTab = 'bar'; // Go to bar tab after ordering
+            saveState();
+            render();
+        };
+
+        // --- RENDERING ---
+        
+        function render() {
+            // Update context badges
+            const cartQty = state.cart.reduce((sum, item) => sum + item.qty, 0);
+            contextBadges.innerHTML = `
+                <span class="rounded-xl bg-neutral-100 text-neutral-700 px-3 py-1 text-sm">Serveur: <b class="font-semibold">${state.server || "—"}</b></span>
+                <span class="rounded-xl bg-neutral-100 text-neutral-700 px-3 py-1 text-sm">Table: <b class="font-semibold">${state.table || "—"}</b></span>
+                <span class="rounded-xl bg-neutral-100 text-neutral-700 px-3 py-1 text-sm">Panier: <b class="font-semibold">${cartQty}</b></span>
+            `;
+
+            // Update tab visuals
+            tabsContainer.querySelectorAll('.tabs-trigger').forEach(btn => {
+                btn.setAttribute('data-state', btn.dataset.tab === state.activeTab ? 'active' : 'inactive');
+            });
+
+            // Render suggestions
+            const serverSuggestionsContainer = document.getElementById('server-suggestions');
+            const tableSuggestionsContainer = document.getElementById('table-suggestions');
+
+            const allRounds = Object.values(state.sessions).flatMap(s => s.rounds);
+            const uniqueServers = [...new Set(allRounds.map(r => r.server))].filter(Boolean).filter(s => !state.deniedSuggestions.servers.includes(s));
+            const uniqueTables = [...new Set(getActiveRounds().map(r => r.table))].filter(Boolean).filter(t => !state.deniedSuggestions.tables.includes(t));
+
+            serverSuggestionsContainer.innerHTML = uniqueServers.map(s =>
+                `<span class="flex items-center text-xs bg-neutral-200 text-neutral-700 pl-2 py-1 rounded-full">
+                    <button class="server-suggestion-btn pr-1 hover:font-bold" data-name="${s}">${s}</button>
+                    <button class="deny-suggestion-btn text-red-400 hover:bg-red-200 rounded-full w-4 h-4 flex items-center justify-center font-mono" data-name="${s}" data-type="server">&times;</button>
+                 </span>`
+            ).join('');
+
+            tableSuggestionsContainer.innerHTML = uniqueTables.map(t =>
+                 `<span class="flex items-center text-xs bg-neutral-200 text-neutral-700 pl-2 py-1 rounded-full">
+                    <button class="table-suggestion-btn pr-1 hover:font-bold" data-name="${t}">${t}</button>
+                    <button class="deny-suggestion-btn text-red-400 hover:bg-red-200 rounded-full w-4 h-4 flex items-center justify-center font-mono" data-name="${t}" data-type="table">&times;</button>
+                 </span>`
+            ).join('');
+
+
+            // Render content for the active tab
+            switch (state.activeTab) {
+                case 'orders':
+                    renderOrdersTab();
+                    break;
+                case 'bar':
+                    renderBarTab();
+                    break;
+                case 'history':
+                    renderHistoryTab();
+                    break;
+                case 'stats':
+                    renderStatsTab();
+                    break;
+            }
+        }
+
+        function renderOrdersTab() {
+            const filteredProducts = PRODUCT_CATALOG.filter(p => {
+                const matchesSearch = p.name.toLowerCase().includes(state.searchQuery.toLowerCase());
+                const matchesCategory = !state.filterCategory || p.category === state.filterCategory;
+                return matchesSearch && matchesCategory;
+            });
+
+            const cartTotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+            const isDisabled = (!state.server || !state.table || state.cart.length === 0);
+
+            tabsContentContainer.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Catalogue -->
+                    <div class="lg:col-span-2 card p-4">
+                        <h2 class="text-xl font-bold accent-text mb-4">Catalogue Produits</h2>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <button class="category-btn ${!state.filterCategory ? 'bg-[#5A3E2B] text-white' : 'bg-neutral-100 text-neutral-700'}" data-category="">Toutes</button>
+                            ${categories.map(cat => `
+                                <button class="category-btn ${state.filterCategory === cat ? 'bg-[#5A3E2B] text-white' : 'bg-neutral-100 text-neutral-700'}" data-category="${cat}">${cat}</button>
+                            `).join('')}
+                        </div>
+                        <input id="search-input" type="text" value="${state.searchQuery}" placeholder="Rechercher un produit..." class="w-full bg-neutral-100 border border-neutral-200 rounded-lg p-2 mb-4 focus:outline-none focus:ring-2 focus:ring-[#5A3E2B]">
+                        
+                        <!-- Custom Product Entry -->
+                        <div class="flex items-center gap-2 p-2 border border-dashed border-neutral-300 rounded-lg mb-4">
+                            <input id="custom-product-name" type="text" placeholder="Produit libre..." class="flex-grow bg-neutral-100 border border-neutral-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#5A3E2B]">
+                            <input id="custom-product-price" type="number" placeholder="Prix (€)" class="w-24 bg-neutral-100 border border-neutral-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-[#5A3E2B]">
+                            <button id="add-custom-product-btn" class="bg-[#5A3E2B] text-white rounded-lg px-4 h-10 flex items-center justify-center font-semibold">Ajouter</button>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-3 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2">
+                            ${filteredProducts.map(p => `
+                                <div class="card p-3 flex items-center justify-between border border-neutral-200">
+                                    <div>
+                                        <div class="font-semibold">${p.name}</div>
+                                        <div class="text-sm text-neutral-500">${p.price.toFixed(2)}€</div>
+                                    </div>
+                                    <button class="add-to-cart-btn bg-[#5A3E2B] text-white rounded-full w-8 h-8 flex items-center justify-center transition-colors" data-product-id="${p.id}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <!-- Panier -->
+                    <div class="card p-4 flex flex-col">
+                        <h2 class="text-xl font-bold accent-text mb-4">Round en cours</h2>
+                        <div class="flex-grow space-y-2 overflow-y-auto custom-scrollbar pr-2">
+                            ${state.cart.length === 0 ? '<p class="text-neutral-500 text-center mt-8">Le panier est vide.</p>' : ''}
+                            ${state.cart.map(item => `
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="font-semibold">${item.name}</div>
+                                        <div class="text-sm text-neutral-500">${item.qty} x ${item.price.toFixed(2)}€</div>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold w-16 text-right">${(item.qty * item.price).toFixed(2)}€</span>
+                                        <button class="dec-from-cart-btn bg-neutral-200 rounded-full w-6 h-6 flex items-center justify-center" data-product-id="${item.id}">-</button>
+                                        <button class="add-to-cart-btn bg-neutral-200 rounded-full w-6 h-6 flex items-center justify-center" data-product-id="${item.id}">+</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mt-auto pt-4 border-t border-neutral-200">
+                            <div class="flex justify-between items-center text-xl font-bold mb-4">
+                                <span>Total</span>
+                                <span>${cartTotal.toFixed(2)}€</span>
+                            </div>
+                            <button id="finalize-round-btn" ${isDisabled ? 'disabled' : ''} class="w-full bg-green-600 text-white font-bold py-3 rounded-lg disabled:bg-neutral-300">
+                                Valider le Round
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderBarTab() {
+            const pendingRounds = getActiveRounds().filter(r => r.status === 'preparation');
+            tabsContentContainer.innerHTML = `
+                <div class="card p-4">
+                    <h2 class="text-xl font-bold accent-text mb-4">Commandes en attente au Bar</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${pendingRounds.length === 0 ? '<p class="text-center p-8 text-neutral-500 md:col-span-3">Aucune commande en préparation.</p>' : ''}
+                        ${pendingRounds.map(round => `
+                            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="font-bold text-lg">${round.table}</span>
+                                    <span class="text-sm text-neutral-600">${round.server}</span>
+                                </div>
+                                <ul class="space-y-1 text-sm mb-4">
+                                    ${round.items.map(item => `
+                                        <li class="flex justify-between">
+                                            <span>${item.qty}x ${item.name}</span>
+                                            <span>${(item.qty * item.price).toFixed(2)}€</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                                <button class="mark-ready-btn w-full bg-green-500 text-white font-bold py-2 rounded-lg" data-round-id="${round.id}">Commande Prête</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderHistoryTab() {
+            const servedRounds = getActiveRounds().filter(r => r.status !== 'preparation');
+            const tablesGrouped = servedRounds.reduce((acc, round) => {
+                if (!acc[round.table]) {
+                    acc[round.table] = [];
+                }
+                acc[round.table].push(round);
+                return acc;
+            }, {});
+
+            tabsContentContainer.innerHTML = `
+                <div class="card p-4">
+                    <h2 class="text-xl font-bold accent-text mb-4">Historique de la soirée (${state.activeSessionDate})</h2>
+                    <div class="space-y-4">
+                        ${Object.keys(tablesGrouped).length === 0 ? '<p class="text-center p-8 text-neutral-500">Aucune commande servie pour cette soirée.</p>' : ''}
+                        ${Object.entries(tablesGrouped).map(([tableName, rounds]) => `
+                            <details class="bg-neutral-50 rounded-lg p-3" open>
+                                <summary class="font-bold text-lg cursor-pointer flex justify-between items-center">
+                                    <span>${tableName}</span>
+                                    <button class="close-table-btn bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full" data-table-name="${tableName}">Tout Encaisser</button>
+                                </summary>
+                                <div class="overflow-x-auto mt-2">
+                                    <table class="w-full text-left text-sm">
+                                        <thead class="border-b border-neutral-200">
+                                            <tr>
+                                                <th class="p-2">Heure</th>
+                                                <th class="p-2">Serveur</th>
+                                                <th class="p-2">Détails</th>
+                                                <th class="p-2 text-right">Total</th>
+                                                <th class="p-2 text-center">Statut</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${rounds.map(r => `
+                                                <tr class="border-b border-neutral-100">
+                                                    <td class="p-2 whitespace-nowrap">${new Date(r.timestamp).toLocaleTimeString('fr-FR')}</td>
+                                                    <td class="p-2">${r.server}</td>
+                                                    <td class="p-2">
+                                                        ${r.items.map(it => `<span class="text-xs bg-neutral-100 rounded-full px-2 py-0.5 mr-1">${it.qty}x ${it.name}</span>`).join('')}
+                                                    </td>
+                                                    <td class="p-2 text-right font-bold">${r.total.toFixed(2)}€</td>
+                                                    <td class="p-2 text-center" id="payment-cell-${r.id}">
+                                                        ${renderPaymentCell(r)}
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+
+        function renderPaymentCell(round) {
+            if (round.status === 'preparation') {
+                 return `<span class="text-xs font-semibold bg-yellow-100 text-yellow-800 rounded-full px-3 py-1">En préparation</span>`;
+            }
+            if (round.payment?.status === 'paid') {
+                const methodText = round.payment.method === 'cb' ? 'CB' : (round.payment.method === 'cash' ? 'Espèces' : 'Mixte');
+                return `<span class="text-xs font-semibold bg-green-100 text-green-800 rounded-full px-3 py-1" title="Encaissé le ${new Date(round.payment.timestamp).toLocaleString('fr-FR')}">Payé (${methodText})</span>`;
+            } else if (round.payment?.status === 'paying') {
+                 return `
+                    <div class="flex gap-1 justify-center">
+                        <button class="confirm-payment-btn text-xs bg-blue-500 text-white px-3 py-1 rounded-full" data-round-id="${round.id}" data-method="cb">CB</button>
+                        <button class="confirm-payment-btn text-xs bg-yellow-500 text-black px-3 py-1 rounded-full" data-round-id="${round.id}" data-method="cash">Espèces</button>
+                    </div>
+                `;
+            } else {
+                return `<button class="pay-round-btn bg-green-600 text-white text-xs font-bold px-3 py-1 rounded-full" data-round-id="${round.id}">Encaisser</button>`;
+            }
+        }
+        
+        function renderStatsTab() {
+            const activeRounds = getActiveRounds();
+            const totalRevenue = activeRounds.reduce((sum, r) => sum + r.total, 0);
+            const totalItemsSold = activeRounds.reduce((sum, r) => sum + r.items.reduce((itemSum, item) => itemSum + item.qty, 0), 0);
+            
+            const productStats = {};
+            activeRounds.forEach(r => {
+                r.items.forEach(item => {
+                    if (!productStats[item.name]) {
+                        productStats[item.name] = { name: item.name, qty: 0, revenue: 0 };
+                    }
+                    productStats[item.name].qty += item.qty;
+                    productStats[item.name].revenue += item.qty * item.price;
+                });
+            });
+            const topProducts = Object.values(productStats).sort((a, b) => b.qty - a.qty).slice(0, 7);
+            const maxQty = topProducts.length > 0 ? topProducts[0].qty : 0;
+
+            const tableStats = {};
+            activeRounds.forEach(r => {
+                if (!tableStats[r.table]) {
+                    tableStats[r.table] = { name: r.table, revenue: 0 };
+                }
+                tableStats[r.table].revenue += r.total;
+            });
+            const bestTable = Object.values(tableStats).sort((a, b) => b.revenue - a.revenue)[0];
+
+            tabsContentContainer.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card p-4">
+                        <h2 class="text-xl font-bold accent-text mb-2">Résumé de la soirée (${state.activeSessionDate})</h2>
+                        <div class="space-y-2 text-lg">
+                            <div class="flex justify-between"><span>CA Total:</span> <b class="font-bold">${totalRevenue.toFixed(2)}€</b></div>
+                            <div class="flex justify-between"><span>Rounds:</span> <b class="font-bold">${activeRounds.length}</b></div>
+                            <div class="flex justify-between"><span>Articles vendus:</span> <b class="font-bold">${totalItemsSold}</b></div>
+                        </div>
+                    </div>
+                    <div class="card p-4">
+                        <h2 class="text-xl font-bold accent-text mb-2">Meilleure Table</h2>
+                        ${bestTable ? `
+                            <div class="space-y-2 text-lg">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-2xl font-bold">${bestTable.name}</span>
+                                    <span class="text-2xl font-bold text-green-600">${bestTable.revenue.toFixed(2)}€</span>
+                                </div>
+                                <p class="text-sm text-neutral-500">Table ayant généré le plus de revenus.</p>
+                            </div>
+                        ` : `
+                            <p class="text-neutral-500 text-center mt-4">Aucune donnée.</p>
+                        `}
+                    </div>
+                    <div class="md:col-span-2 card p-4">
+                        <h2 class="text-xl font-bold accent-text mb-4">Top Produits (par quantité)</h2>
+                        <div class="space-y-3">
+                            ${topProducts.map(p => `
+                                <div class="flex items-center gap-4">
+                                    <div class="w-32 truncate font-semibold">${p.name}</div>
+                                    <div class="flex-grow bg-neutral-100 rounded-full h-6">
+                                        <div class="bg-[#C9A17D] h-6 rounded-full flex items-center justify-end pr-2 text-white text-sm font-bold" style="width: ${maxQty > 0 ? (p.qty / maxQty * 100) : 0}%">
+                                            ${p.qty}
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                            ${topProducts.length === 0 ? '<p class="text-neutral-500 text-center p-8">Aucune donnée disponible.</p>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSettingsModal() {
+            const settingsContent = document.getElementById('settings-content');
+            const sessionDates = Object.keys(state.sessions).sort().reverse();
+
+            settingsContent.innerHTML = `
+                <!-- Session Management -->
+                <div>
+                    <h3 class="text-lg font-semibold accent-text mb-2">Gestion des Soirées</h3>
+                    <div class="space-y-2 mb-4">
+                        ${sessionDates.map(date => `
+                            <div class="flex items-center justify-between bg-neutral-100 p-2 rounded-lg">
+                                <span>Soirée du ${date} ${date === state.activeSessionDate ? '<span class="text-xs text-green-600 font-bold">(Active)</span>' : ''}</span>
+                                <div class="flex gap-2">
+                                    <button class="load-session-btn text-xs bg-blue-500 text-white px-3 py-1 rounded-full" data-date="${date}">Charger</button>
+                                    <button class="export-pdf-btn text-xs bg-gray-500 text-white px-3 py-1 rounded-full" data-date="${date}">PDF</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button id="new-session-btn" class="bg-[#5A3E2B] text-white rounded-lg px-4 h-10 font-semibold w-full">Clôturer et démarrer une nouvelle soirée</button>
+                </div>
+
+                <!-- Denied Suggestions Management -->
+                <div>
+                    <h3 class="text-lg font-semibold accent-text mb-2">Suggestions Masquées</h3>
+                    <div class="space-y-2 max-h-32 overflow-y-auto custom-scrollbar pr-2">
+                        ${[...state.deniedSuggestions.servers, ...state.deniedSuggestions.tables].length === 0 ? '<p class="text-sm text-neutral-500">Aucune suggestion masquée.</p>' : ''}
+                        ${state.deniedSuggestions.servers.map(name => `
+                            <div class="flex items-center justify-between bg-neutral-100 p-2 rounded-lg">
+                                <span>Serveur: ${name}</span>
+                                <button class="restore-suggestion-btn text-blue-500 hover:text-blue-700 text-sm" data-name="${name}" data-type="server">Restaurer</button>
+                            </div>
+                        `).join('')}
+                        ${state.deniedSuggestions.tables.map(name => `
+                            <div class="flex items-center justify-between bg-neutral-100 p-2 rounded-lg">
+                                <span>Table: ${name}</span>
+                                <button class="restore-suggestion-btn text-blue-500 hover:text-blue-700 text-sm" data-name="${name}" data-type="table">Restaurer</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Danger Zone -->
+                <div>
+                    <h3 class="text-lg font-semibold text-red-600 mb-2">Zone de Danger</h3>
+                    <div class="bg-red-50 border border-red-200 p-4 rounded-lg space-y-2">
+                        <p class="text-sm text-red-800">Attention, cette action est irréversible.</p>
+                        <button id="reset-all-btn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg w-full">Réinitialiser TOUTES les données</button>
+                    </div>
+                </div>
+            `;
+            attachSettingsListeners();
+        }
+
+        // --- EVENT LISTENERS ---
+        function attachGlobalListeners() {
+            document.getElementById('settings-btn').addEventListener('click', () => {
+                renderSettingsModal();
+                settingsModal.classList.remove('hidden');
+            });
+            document.getElementById('close-settings-btn').addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+            });
+
+            serverInput.addEventListener('input', (e) => {
+                state.server = e.target.value;
+                render(); // mise à jour immédiate du bouton Valider
+            });
+            tableInput.addEventListener('input', (e) => {
+                state.table = e.target.value;
+                render(); // mise à jour immédiate du bouton Valider
+            });
+            
+            tabsContainer.addEventListener('click', (e) => {
+                const button = e.target.closest('.tabs-trigger');
+                if (button && button.dataset.tab) {
+                    state.activeTab = button.dataset.tab;
+                    render();
+                }
+            });
+
+            contextCard.addEventListener('click', (e) => {
+                const serverBtn = e.target.closest('.server-suggestion-btn');
+                if (serverBtn) {
+                    state.server = serverBtn.dataset.name;
+                    serverInput.value = state.server;
+                    render();
+                }
+
+                const tableBtn = e.target.closest('.table-suggestion-btn');
+                if (tableBtn) {
+                    state.table = tableBtn.dataset.name;
+                    tableInput.value = state.table;
+                    render();
+                }
+                
+                const denyBtn = e.target.closest('.deny-suggestion-btn');
+                if (denyBtn) {
+                    const name = denyBtn.dataset.name;
+                    const type = denyBtn.dataset.type;
+                    if (type === 'server') {
+                        state.deniedSuggestions.servers.push(name);
+                    } else {
+                        state.deniedSuggestions.tables.push(name);
+                    }
+                    saveState();
+                    render();
+                }
+            });
+        }
+        
+        function attachContentContainerListeners() {
+            tabsContentContainer.addEventListener('click', (e) => {
+                const target = e.target;
+                
+                // --- Orders Tab Clicks ---
+                const addToCartBtn = target.closest('.add-to-cart-btn');
+                if (addToCartBtn) {
+                    const productId = addToCartBtn.dataset.productId;
+                    let product = PRODUCT_CATALOG.find(p => p.id === productId) || state.cart.find(p => p.id === productId);
+                    if (product) {
+                        const isCatalogButton = !!addToCartBtn.closest('.grid');
+                        addToCart(product, isCatalogButton ? addToCartBtn : null);
+                    }
+                    return;
+                }
+
+                const decFromCartBtn = target.closest('.dec-from-cart-btn');
+                if (decFromCartBtn) {
+                    decFromCart(decFromCartBtn.dataset.productId);
+                    return;
+                }
+                
+                const categoryBtn = target.closest('.category-btn');
+                if (categoryBtn) {
+                    state.filterCategory = categoryBtn.dataset.category === "" ? null : categoryBtn.dataset.category;
+                    render();
+                    return;
+                }
+                
+                const addCustomProductBtn = target.closest('#add-custom-product-btn');
+                if (addCustomProductBtn) {
+                    const nameInput = document.getElementById('custom-product-name');
+                    const priceInput = document.getElementById('custom-product-price');
+                    const name = nameInput.value.trim();
+                    const price = parseFloat(priceInput.value);
+                    if (name && !isNaN(price) && price > 0) {
+                        addToCart({ id: `custom_${Date.now()}`, name, price, category: 'Divers' });
+                        nameInput.value = '';
+                        priceInput.value = '';
+                    }
+                    return;
+                }
+
+                const finalizeBtn = target.closest('#finalize-round-btn');
+                if (finalizeBtn && !finalizeBtn.disabled) {
+                    finalizeRound();
+                    return;
+                }
+                
+                // --- Bar Tab Clicks ---
+                const markReadyBtn = target.closest('.mark-ready-btn');
+                if (markReadyBtn) {
+                    const round = getActiveRounds().find(r => r.id === markReadyBtn.dataset.roundId);
+                    if (round) {
+                        round.status = 'servie';
+                        saveState();
+                        renderBarTab();
+                    }
+                    return;
+                }
+
+                // --- History Tab Clicks ---
+                const payBtn = target.closest('.pay-round-btn');
+                if(payBtn) {
+                    const round = getActiveRounds().find(r => r.id === payBtn.dataset.roundId);
+                    if(round) {
+                        round.payment.status = 'paying';
+                        renderHistoryTab();
+                    }
+                    return;
+                }
+
+                const confirmBtn = target.closest('.confirm-payment-btn');
+                if(confirmBtn) {
+                    const round = getActiveRounds().find(r => r.id === confirmBtn.dataset.roundId);
+                    if(round) {
+                        round.payment = { 
+                            status: 'paid', 
+                            method: confirmBtn.dataset.method,
+                            timestamp: new Date().toISOString()
+                        };
+                        saveState();
+                        renderHistoryTab();
+                    }
+                    return;
+                }
+
+                const closeTableBtn = target.closest('.close-table-btn');
+                if (closeTableBtn) {
+                    const tableName = closeTableBtn.dataset.tableName;
+                    if (confirm(`Encaisser toutes les commandes non payées pour la table "${tableName}" ?`)) {
+                        getActiveRounds().forEach(round => {
+                            if (round.table === tableName && round.payment.status !== 'paid') {
+                                round.payment = {
+                                    status: 'paid',
+                                    method: 'mixte',
+                                    timestamp: new Date().toISOString()
+                                };
+                            }
+                        });
+                        saveState();
+                        renderHistoryTab();
+                    }
+                    return;
+                }
+            });
+
+            tabsContentContainer.addEventListener('input', (e) => {
+                if (e.target.id === 'search-input') {
+                    state.searchQuery = e.target.value;
+                    renderOrdersTab();
+                }
+            });
+        }
+
+
+        function attachSettingsListeners() {
+            document.getElementById('new-session-btn').addEventListener('click', () => {
+                if (confirm("Êtes-vous sûr de vouloir clôturer cette soirée et en commencer une nouvelle ?")) {
+                    startNewSession();
+                    settingsModal.classList.add('hidden');
+                }
+            });
+
+            document.querySelectorAll('.load-session-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const date = e.currentTarget.dataset.date;
+                    state.activeSessionDate = date;
+                    saveState();
+                    render();
+                    settingsModal.classList.add('hidden');
+                });
+            });
+
+             document.querySelectorAll('.export-pdf-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const date = e.currentTarget.dataset.date;
+                    generatePDF(date);
+                });
+            });
+            
+            document.querySelectorAll('.restore-suggestion-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const name = e.currentTarget.dataset.name;
+                    const type = e.currentTarget.dataset.type;
+                    if (type === 'server') {
+                        state.deniedSuggestions.servers = state.deniedSuggestions.servers.filter(s => s !== name);
+                    } else {
+                        state.deniedSuggestions.tables = state.deniedSuggestions.tables.filter(t => t !== name);
+                    }
+                    saveState();
+                    renderSettingsModal();
+                    render();
+                });
+            });
+
+            document.getElementById('reset-all-btn').addEventListener('click', () => {
+                if (confirm("Êtes-vous sûr de vouloir supprimer TOUTES les données de l'application ? Cette action est irréversible.")) {
+                    state.sessions = {};
+                    state.activeSessionDate = null;
+                    startNewSession(false);
+                    saveState();
+                    render();
+                    settingsModal.classList.add('hidden');
+                }
+            });
+        }
+        
+        function generatePDF(date) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            const session = state.sessions[date];
+            if (!session) return;
+
+            const rounds = session.rounds;
+            const totalRevenue = rounds.reduce((sum, r) => sum + r.total, 0);
+            const totalItemsSold = rounds.reduce((sum, r) => sum + r.items.reduce((itemSum, item) => itemSum + item.qty, 0), 0);
+            
+            const productStats = {};
+            rounds.forEach(r => {
+                r.items.forEach(item => {
+                    if (!productStats[item.name]) {
+                        productStats[item.name] = { name: item.name, qty: 0, revenue: 0 };
+                    }
+                    productStats[item.name].qty += item.qty;
+                    productStats[item.name].revenue += item.qty * item.price;
+                });
+            });
+            const topProducts = Object.values(productStats).sort((a, b) => b.qty - a.qty);
+
+            // --- PDF Content ---
+            doc.setFontSize(18);
+            doc.text("Rapport de la soirée", 105, 20, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text(`Date: ${date}`, 105, 28, { align: 'center' });
+
+            doc.setFontSize(14);
+            doc.text("Résumé", 14, 45);
+            doc.setFontSize(11);
+            doc.text(`Chiffre d'affaires Total: ${totalRevenue.toFixed(2)} €`, 14, 55);
+            doc.text(`Nombre de commandes: ${rounds.length}`, 14, 62);
+            doc.text(`Articles vendus: ${totalItemsSold}`, 14, 69);
+            
+            const tableColumn = ["Produit", "Quantité vendue", "Revenu généré"];
+            const tableRows = [];
+
+            topProducts.forEach(prod => {
+                const productData = [
+                    prod.name,
+                    prod.qty,
+                    `${prod.revenue.toFixed(2)} €`
+                ];
+                tableRows.push(productData);
+            });
+
+            doc.autoTable({
+                head: [tableColumn],
+                body: tableRows,
+                startY: 80,
+                headStyles: { fillColor: [90, 62, 43] } // #5A3E2B
+            });
+
+            doc.save(`rapport-soiree-${date}.pdf`);
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            
+            if (toastTimeoutId) {
+                clearTimeout(toastTimeoutId);
+                container.innerHTML = '';
+            }
+
+            const toast = document.createElement('div');
+            toast.className = 'toast bg-green-600 text-white text-sm font-semibold py-2 px-4 rounded-full shadow-lg';
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            toastTimeoutId = setTimeout(() => {
+                toast.remove();
+                toastTimeoutId = null;
+            }, 3000);
+        }
+
+        // --- INITIALIZATION ---
+        function init() {
+            loadState();
+            attachGlobalListeners();
+            attachContentContainerListeners();
+            render();
+        }
+
+        init();
+    });
+    </script>
+</body>
+</html>
